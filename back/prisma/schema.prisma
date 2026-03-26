@@ -1,0 +1,117 @@
+// Prisma schema for Quiz backend
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum UserRole {
+  organizer
+  player
+}
+
+enum QuestionType {
+  single
+  multiple
+}
+
+enum SessionStatus {
+  waiting
+  active
+  finished
+}
+
+model User {
+  id         String         @id @default(uuid()) @db.Uuid
+  email      String         @unique
+  password   String
+  role       UserRole
+  created_at DateTime       @default(now())
+
+  quizzes        Quiz[]
+  playerSessions PlayerSession[]
+}
+
+model Quiz {
+  id                String     @id @default(uuid()) @db.Uuid
+  title             String
+  category          String?
+  rules             String?
+  creator_id        String     @db.Uuid
+  time_per_question Int
+  created_at        DateTime   @default(now())
+
+  creator  User       @relation(fields: [creator_id], references: [id])
+  questions Question[]
+  sessions  Session[]
+}
+
+model Question {
+  id          String       @id @default(uuid()) @db.Uuid
+  quiz_id     String       @db.Uuid
+  text        String
+  image_url   String?
+  type        QuestionType
+  order_index Int
+
+  quiz          Quiz          @relation(fields: [quiz_id], references: [id])
+  answers       Answer[]
+  playerAnswers PlayerAnswer[]
+
+  @@unique([quiz_id, order_index])
+}
+
+model Answer {
+  id          String   @id @default(uuid()) @db.Uuid
+  question_id String   @db.Uuid
+  text        String
+  is_correct  Boolean
+
+  question      Question       @relation(fields: [question_id], references: [id])
+  playerAnswers PlayerAnswer[]
+}
+
+model Session {
+  id                     String        @id @default(uuid()) @db.Uuid
+  quiz_id                String        @db.Uuid
+  room_code              String        @unique
+  status                 SessionStatus
+  current_question_index Int
+  started_at             DateTime?
+  finished_at            DateTime?
+  current_question_started_at DateTime?
+
+  quiz           Quiz            @relation(fields: [quiz_id], references: [id])
+  playerSessions PlayerSession[]
+}
+
+model PlayerSession {
+  id         String   @id @default(uuid()) @db.Uuid
+  session_id String   @db.Uuid
+  user_id    String?  @db.Uuid
+  nickname   String
+  score      Int      @default(0)
+  joined_at  DateTime @default(now())
+
+  session       Session       @relation(fields: [session_id], references: [id])
+  user          User?         @relation(fields: [user_id], references: [id])
+  playerAnswers PlayerAnswer[]
+}
+
+model PlayerAnswer {
+  id                 String   @id @default(uuid()) @db.Uuid
+  player_session_id  String   @db.Uuid
+  question_id        String   @db.Uuid
+  answer_id          String   @db.Uuid
+  answered_at        DateTime @default(now())
+
+  playerSession PlayerSession @relation(fields: [player_session_id], references: [id])
+  question      Question      @relation(fields: [question_id], references: [id])
+  answer        Answer        @relation(fields: [answer_id], references: [id])
+
+  @@unique([player_session_id, question_id, answer_id])
+}

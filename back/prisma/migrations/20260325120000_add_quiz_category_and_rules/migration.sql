@@ -1,0 +1,3 @@
+ALTER TABLE "Quiz"
+ADD COLUMN "category" TEXT,
+ADD COLUMN "rules" TEXT;
